@@ -22,7 +22,7 @@ export default function AdminProductsPage() {
   const [filterBrand, setFilterBrand] = useState('');
   const [filterTier, setFilterTier] = useState('');
   const [filterStock, setFilterStock] = useState('');
-  const [filterEstado, setFilterEstado] = useState<'activos' | 'inactivos' | 'todos'>('activos');
+  const [filterEstado, setFilterEstado] = useState<'activos' | 'pendientes' | 'inactivos' | 'todos'>('activos');
   const [cambiando, setCambiando] = useState<string | null>(null);
 
   const loadData = useCallback(() =>
@@ -40,9 +40,12 @@ export default function AdminProductsPage() {
   useEffect(() => { loadData(); }, [loadData]);
 
   const sinTilde = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  /** Pendiente = cargado pero todavía sin precio (inactivo y precio 0). Se completa y activa después. */
+  const esPendiente = (p: Product) => p.isActive === false && (!p.basePrice || p.basePrice <= 0);
   const products = useMemo(() => {
     let f = [...allProducts];
     if (filterEstado === 'activos') f = f.filter(p => p.isActive !== false);
+    if (filterEstado === 'pendientes') f = f.filter(esPendiente);
     if (filterEstado === 'inactivos') f = f.filter(p => p.isActive === false);
     if (search) { const q = sinTilde(search); f = f.filter(p => sinTilde(p.name).includes(q) || sinTilde(p.sku ?? '').includes(q)); }
     if (filterCat) f = f.filter(p => p.category === filterCat);
@@ -56,9 +59,14 @@ export default function AdminProductsPage() {
   const pag = usePaginacion(products, 20, [search, filterCat, filterBrand, filterTier, filterStock, filterEstado].join('|'));
 
   const activos = allProducts.filter(p => p.isActive !== false).length;
+  const pendientes = allProducts.filter(esPendiente).length;
 
   const cambiarEstado = async (p: Product) => {
     const activar = p.isActive === false;
+    if (activar && (!p.basePrice || p.basePrice <= 0)) {
+      avisos.error(null, `"${p.name}" está pendiente: ponle precio en Editar antes de activarlo.`);
+      return;
+    }
     if (!activar && !confirm(`¿Desactivar "${p.name}"? Dejará de verse en la tienda, pero podrás reactivarlo.`)) return;
     setCambiando(p.id);
     try {
@@ -72,7 +80,15 @@ export default function AdminProductsPage() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h1 className="text-xl font-bold text-slate-900">Productos <span className="text-sm font-normal text-neutral-400">({activos} activos de {allProducts.length})</span></h1>
+        <h1 className="text-xl font-bold text-slate-900">Productos <span className="text-sm font-normal text-neutral-400">({activos} activos de {allProducts.length})</span>
+          {pendientes > 0 && (
+            <button type="button" onClick={() => setFilterEstado('pendientes')}
+              className="ml-2 align-middle text-[11px] px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-700 hover:bg-amber-200 transition-colors"
+              title="Ver productos cargados que todavía no tienen precio">
+              {pendientes} pendientes de precio
+            </button>
+          )}
+        </h1>
         <Link href="/admin/products/new" className={botonPrimario}>
           <Plus className="h-4 w-4" aria-hidden="true" /> Nuevo producto
         </Link>
@@ -87,6 +103,7 @@ export default function AdminProductsPage() {
         </div>
         <select value={filterEstado} onChange={e => setFilterEstado(e.target.value as typeof filterEstado)} className={filtro} aria-label="Estado">
           <option value="activos">Activos</option>
+          <option value="pendientes">Pendientes de precio</option>
           <option value="inactivos">Inactivos</option>
           <option value="todos">Todos</option>
         </select>
@@ -142,13 +159,17 @@ export default function AdminProductsPage() {
                     <td className="px-4 py-2"><span className="text-xs text-slate-600">{p.category}</span></td>
                     <td className="px-4 py-2"><span className="text-xs text-slate-600">{p.brand || '—'}</span></td>
                     <td className="px-4 py-2"><NivelBadge tier={p.tier} /></td>
-                    <td className="px-4 py-2 text-right"><span className="text-xs font-bold text-slate-900">{formatPrice(p.basePrice)}</span></td>
+                    <td className="px-4 py-2 text-right">
+                      {esPendiente(p)
+                        ? <span className="text-[10px] font-semibold text-amber-600">Sin precio</span>
+                        : <span className="text-xs font-bold text-slate-900">{formatPrice(p.basePrice)}</span>}
+                    </td>
                     <td className="px-4 py-2 text-right">
                       <span className={`text-xs font-bold ${p.stock === 0 ? 'text-red-500' : p.stock <= 10 ? 'text-orange-500' : 'text-slate-900'}`}>{p.stock}</span>
                     </td>
                     <td className="px-4 py-2">
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${p.isActive === false ? 'bg-slate-100 text-slate-500' : 'bg-green-100 text-green-700'}`}>
-                        {p.isActive === false ? 'Inactivo' : 'Activo'}
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${esPendiente(p) ? 'bg-amber-100 text-amber-700' : p.isActive === false ? 'bg-slate-100 text-slate-500' : 'bg-green-100 text-green-700'}`}>
+                        {esPendiente(p) ? 'Pendiente' : p.isActive === false ? 'Inactivo' : 'Activo'}
                       </span>
                     </td>
                     <td className="px-4 py-2">

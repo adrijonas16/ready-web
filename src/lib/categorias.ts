@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { BookOpen, Highlighter, Layers, Notebook, Paintbrush, PenLine, Ruler, Shapes, Sticker } from 'lucide-react';
+import { Baby, BookOpen, Highlighter, Layers, Notebook, Paintbrush, PenLine, Ruler, Shapes, Sticker } from 'lucide-react';
 import { categoriesApi, type CategoriaArbol } from '@/services/api';
 
 /** Orden de las categorías en el menú y el catálogo (las que no estén aquí van al final, por nombre). */
-const ORDEN = ['Cuadernos', 'Escritura', 'Colores', 'Arte', 'Papeles', 'Pegar', 'Útiles', 'Libros'];
+const ORDEN = ['Cuadernos', 'Escritura', 'Colores', 'Arte', 'Papeles', 'Pegar', 'Útiles', 'Inicial', 'Libros'];
 
 const ICONOS: Record<string, LucideIcon> = {
   Cuadernos: Notebook, Escritura: PenLine, Colores: Highlighter, Arte: Paintbrush,
-  Papeles: Layers, Pegar: Sticker, 'Útiles': Ruler, Libros: BookOpen,
+  Papeles: Layers, Pegar: Sticker, 'Útiles': Ruler, Inicial: Baby, Libros: BookOpen,
 };
 export const iconoCategoria = (nombre: string): LucideIcon => ICONOS[nombre] ?? Shapes;
 
